@@ -2,6 +2,9 @@
 'use strict'
 const fastify = require('fastify')({
   bodyLimit: 50 * 1024 * 1024, // 50MB - 支持大文件上传
+  // 位于 Nginx/CDN 之后时，使用 X-Forwarded-For 解析真实客户端 IP
+  // 若代理链路不可控，建议改为具体的代理网段列表
+  trustProxy: true,
   logger: {
     level: 'info',
     transport: {

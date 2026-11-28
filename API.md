@@ -478,7 +478,8 @@ GET /track-visit-stats?startTime=2026-01-31 10:00&endTime=2026-01-31 12:00
 - `userAgent` - 浏览器用户代理
 - `referer` - 来源页面
 - `acceptLanguage` - 语言偏好
-- `isBot` - 是否为爬虫（自动识别常见爬虫）
+- `isBot` - 是否为爬虫（空 UA、自动化客户端、非浏览器 UA 均判定为爬虫）
+- `botReason` - 判定原因（`empty-ua` / `bot-ua` / `not-browser-like` / `missing-browser-headers`）
 
 **错误响应**:
 ```json
@@ -520,14 +521,15 @@ API 根路径，用于健康检查。
 ```javascript
 {
   slug: string,      // 页面标识
-  timestamp: Date,   // 访问时间戳
-  minuteKey: string, // 分钟维度键（格式：YYYY-MM-DD HH:mm）
+  timestamp: Date,   // 访问时间戳（用于 TTL 清理）
+  minuteKey: string, // 分钟维度键（格式：YYYY-MM-DD HH:mm，东八区）
   visitor: {
     ip: string,          // 访问者 IP 地址
     userAgent: string,   // 用户代理（浏览器信息）
     referer: string,     // 来源页面
     acceptLanguage: string, // 语言偏好
-    isBot: boolean       // 是否为爬虫
+    isBot: boolean,      // 是否为爬虫
+    botReason: string|null // 爬虫判定原因
   }
 }
 ```
@@ -570,9 +572,15 @@ API 根路径，用于健康检查。
 为了提升查询性能，建议创建以下索引：
 
 ```javascript
-// visits_logs 集合索引
+// visits_logs 集合索引（应用启动时自动创建）
 db.visits_logs.createIndex({ minuteKey: 1 })
-db.visits_logs.createIndex({ slug: 1, timestamp: -1 })
+db.visits_logs.createIndex({ slug: 1, minuteKey: -1 })
+
+// 可选：设置 VISIT_LOG_RETENTION_DAYS 后自动创建 TTL 索引
+db.visits_logs.createIndex(
+  { timestamp: 1 },
+  { name: 'timestamp_ttl', expireAfterSeconds: 180 * 24 * 60 * 60 }
+)
 
 // article 集合索引
 db.article.createIndex({ link: 1 }, { unique: true })

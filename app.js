@@ -70,6 +70,27 @@ module.exports = async function (app, opts) {
     forceClose: true
   });
 
+  // 确保访问日志索引存在（缺失时每日统计会退化为全表扫描）
+  app.addHook('onReady', async () => {
+    try {
+      const visitsLogs = app.mongo.db.collection('visits_logs');
+      await visitsLogs.createIndex({ minuteKey: 1 });
+      await visitsLogs.createIndex({ slug: 1, minuteKey: -1 });
+
+      // 显式配置 VISIT_LOG_RETENTION_DAYS 后才启用 TTL，避免误删历史数据
+      const retentionDays = Number.parseInt(process.env.VISIT_LOG_RETENTION_DAYS || '0', 10);
+      if (Number.isFinite(retentionDays) && retentionDays > 0) {
+        await visitsLogs.createIndex(
+          { timestamp: 1 },
+          { name: 'timestamp_ttl', expireAfterSeconds: retentionDays * 24 * 60 * 60 }
+        );
+        app.log.info(`visits_logs TTL 已启用: ${retentionDays} 天`);
+      }
+    } catch (err) {
+      app.log.error({ err }, '创建 visits_logs 索引失败');
+    }
+  });
+
   // This loads all plugins defined in plugins
   // those should be support plugins that are reused
   // through your application
