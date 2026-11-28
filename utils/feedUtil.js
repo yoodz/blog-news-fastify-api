@@ -32,23 +32,34 @@ async function formatFeedItems(app, feed, inXDay, url) {
         const articles = await app.mongo.db.collection('article').find({ rssUrl: url }).project({
             link: 1,           // 包含 url 字段
         }).toArray();
-        feed.items.forEach(item => {
+        // 已入库链接用 Set 查重，避免每条文章都遍历一次数组
+        const existingLinks = new Set(articles.map(article => article.link));
+
+        (feed.items || []).forEach(item => {
             const { title = '', link = '', pubDate = '' } = item || {}
-            if (isWithinXHours(pubDate, inXDay)) {
-                const article = articles.find(item => item.link === link)
-                if (article) return
-                const urlFormat = new URL(link || '')
-                currentResult.push({
-                    title,
-                    link,
-                    rssUrl: url,
-                    pubDate: dayjs(pubDate).format('YYYY-MM-DD HH:ss'),
-                    hostname: urlFormat.hostname,
-                    createAt: dayjs().valueOf(),
-                    pv: 0,
-                    like: 0
-                })
+            if (!link || existingLinks.has(link)) return
+            if (!isWithinXHours(pubDate, inXDay)) return
+
+            // 单条链接非法时只跳过该条，不能让整个源的文章都丢失
+            let hostname
+            try {
+                hostname = new URL(link, url).hostname
+            } catch (error) {
+                console.warn(`跳过无法解析链接的文章, ${url} - ${link}`)
+                return
             }
+
+            existingLinks.add(link)
+            currentResult.push({
+                title,
+                link,
+                rssUrl: url,
+                pubDate: dayjs(pubDate).format('YYYY-MM-DD HH:mm'),
+                hostname,
+                createAt: dayjs().valueOf(),
+                pv: 0,
+                like: 0
+            })
         });
         return currentResult
     } catch (error) {

@@ -8,7 +8,7 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/**/*.test.js",
+    "test": "node --test test/",
     "start": "node server.js",
     "dev": "cross-env NODE_ENV=development PORT=3333 node server.js"
   },

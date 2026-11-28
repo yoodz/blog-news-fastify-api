@@ -2,27 +2,19 @@
 
 const { test } = require('node:test')
 const assert = require('node:assert')
-const { build } = require('../helper')
 
-test('default root route', async (t) => {
-  const app = await build(t)
+const Fastify = require('fastify')
+const Root = require('../../routes/root')
 
-  const res = await app.inject({
-    url: '/'
-  })
-  assert.deepStrictEqual(JSON.parse(res.payload), { root: true })
+test('health check route', async (t) => {
+  // 只注册 root 路由，避免测试依赖 MongoDB 和定时任务
+  const app = Fastify()
+  t.after(() => app.close())
+
+  app.register(Root)
+
+  const res = await app.inject({ url: '/healthy' })
+
+  assert.equal(res.statusCode, 200)
+  assert.deepStrictEqual(res.json(), { status: 'ok' })
 })
-
-// inject callback style:
-//
-// test('default root route', (t) => {
-//   t.plan(2)
-//   const app = await build(t)
-//
-//   app.inject({
-//     url: '/'
-//   }, (err, res) => {
-//     t.error(err)
-//     assert.deepStrictEqual(JSON.parse(res.payload), { root: true })
-//   })
-// })

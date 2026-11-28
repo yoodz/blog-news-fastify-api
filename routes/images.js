@@ -280,13 +280,13 @@ module.exports = async function (fastify, opts) {
         { returnDocument: 'after' }
       );
 
-      if (!result.value) {
+      if (!result) {
         return reply.code(404).send({ error: '图片不存在' });
       }
 
       return {
         success: true,
-        data: result.value,
+        data: result,
       };
     } catch (error) {
       fastify.log.error('更新图片信息错误:', error);
